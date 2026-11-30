@@ -6,6 +6,9 @@ PC-G850 用のプログラム (BASIC・機械語) が動くことを目標にし
 ## モード
 - **BASIC (ROM不要・標準)**: BASIC インタプリタを JavaScript で実装 (`web/js/basic/`)。LCD は 24桁x6行 (144x48)。
   関数電卓としても使え、`PRINT` なしの式評価 (`ANS`)、`2nd`/`hyp` キーパネル、`M+`/`RM`、`nPr`/`nCr`/`n!` に対応。
+  **進数変換**: 電卓キーの「進数」キーで DEC → HEX → OCT → QUA(4進) → BIN を切り替え。DEC 以外では数字キーが自動で `&H`/`&O`/`&Q`/`&B` のリテラルになり
+  (HEX では A〜F キーが現れる。その進数で使えない数字キーは薄く表示)、計算結果もその進数で表示されます。変換は、進数を切り替えて `ANS` を押すだけ。
+  プログラム用に `HEX$` / `OCT$` / `QUA$` / `BIN$` と `VAL("&H…")` も使えます (整数のみ。負数は `-` 付き)。
   PRINT / INPUT / FOR-NEXT / GOSUB / IF-THEN-ELSE / ON..GOTO / DATA-READ / DIM / 文字列関数 / 三角関数 (DEGREE/RADIAN/GRAD) /
   PRINT USING / PSET・LINE・CIRCLE・GPRINT / BEEP / WAIT / PAUSE / ON ERROR GOTO など。
   画面から直接入力 (直接モード、LIST、NEW、RUN、CONT) も、テキスト欄からの読み込みもできます。

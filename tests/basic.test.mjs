@@ -121,3 +121,38 @@ ct('mdf', ['MDF (1/3)'], '0.3333333333');
 
 ct('line number still stored', ['10 PRINT 5', 'RUN'], '5');
 { const { out } = calc(['10 PRINT 5', '10', 'RUN']); assert.ok(!/^5$/m.test(out) && !out.includes('ERROR'), out); console.log('ok   calc line delete'); }
+
+// ---- number bases: &B/&O/&Q/&H literals, BIN$/OCT$/QUA$/HEX$, VAL("&..."), base mode (typed digits + result display)
+ct('&H literal', ['&HFF'], '255');
+ct('&B literal', ['&B101+1'], '6');
+ct('&O literal', ['&O17'], '15');
+ct('&Q literal', ['&Q33'], '15');
+ct('BIN$', ['PRINT BIN$(5)'], '101');
+ct('OCT$', ['PRINT OCT$(64)'], '100');
+ct('QUA$', ['PRINT QUA$(15)'], '33');
+ct('HEX$ still works', ['PRINT HEX$(255)'], 'FF');
+ct('VAL with prefix', ['PRINT VAL("&HFF")+VAL("&B11")'], '258');
+{
+  const m = mk();
+  const send = s => { m.type(s + '\r'); clock += 50; m.runMs(50); };
+  assert.equal(m.baseName, 'DEC');
+  assert.equal(m.cycleBase(), 'HEX');
+  m.inputDigit('F'); m.inputDigit('F'); m.type('+1');          // FF+1: A-F start a literal, digits after an operator too
+  assert.equal(m.buf, '&HFF+&H1'); send('');
+  assert.ok(m.lcd.text().join('\n').includes('100'), m.lcd.text().join('\n'));    // 0x100, shown in hex
+  assert.equal(m.ans, 256);
+  m.type('ANS'); send('');                                       // convert: ANS in HEX mode prints hex
+  assert.equal(m.cycleBase(), 'OCT'); m.type('9'); assert.equal(m.buf, '');      // 9 is not an octal digit: ignored
+  m.type('ANS'); send(''); assert.ok(m.lcd.text().join('\n').includes('400'), m.lcd.text().join('\n'));
+  assert.equal(m.cycleBase(), 'QUA'); assert.equal(m.cycleBase(), 'BIN');
+  m.type('ANS'); send(''); assert.ok(m.lcd.text().join('\n').includes('100000000'));
+  m.type('1'); m.type('0'); m.type('2'); assert.equal(m.buf, '&B10');            // 2 is not a binary digit
+  m.buf = ''; m.lcd.newline();
+  assert.equal(m.cycleBase(), 'DEC'); m.type('PRINT 12'); assert.equal(m.buf, 'PRINT 12');   // DEC: typed as is
+  console.log('ok   base mode (HEX/OCT/QUA/BIN)');
+}
+{ // base mode must not break typing commands or identifiers
+  const m = mk(); m.cycleBase(); m.type('PRINT ABS 5'); assert.equal(m.buf, 'PRINT ABS &H5'); m.buf = '';
+  m.type('A1'); assert.equal(m.buf, 'A1');
+  console.log('ok   base mode keeps identifiers');
+}
