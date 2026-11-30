@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PC-G850 / PC-E200 Emulator</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -28,6 +28,12 @@
     <label id="romWrap" class="btn" hidden>ROMを読み込む <input id="rom" type="file" multiple hidden></label>
     <button id="reset">リセット</button>
     <span id="status"></span>
+  </div>
+  <div id="ltabs" class="tabs" role="tablist">
+    <button data-t="real">実機</button><button data-t="code">コード</button><button data-t="calc">電卓</button>
+  </div>
+  <div id="rtabs" class="tabs" role="tablist">
+    <button data-t="main">機能</button><button data-t="abc">通常</button><button data-t="num">数字</button><button data-t="game">ゲーム</button>
   </div>
   <div class="device">
     <div class="badge">POCKET COMPUTER</div>

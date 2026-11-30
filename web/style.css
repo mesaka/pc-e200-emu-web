@@ -73,3 +73,99 @@ canvas{width:100%;image-rendering:pixelated;display:block;aspect-ratio:3/1;backg
   #keys,#calcKeys{gap:5px}
   .key{padding:8px 0;font-size:.7rem}
 }
+
+/* ---- phone landscape: no vertical scrolling. body.compact is set from JS (orientation: landscape & max-height: 520px).
+   Left: tabs 実機 / コード / 電卓.  Right: keyboard tabs 機能 / 通常 / 数字 / ゲーム. */
+.tabs{display:none}
+body.compact{--chrome:84px;overflow:hidden;height:100vh;height:100dvh;min-height:0;font-size:13px;line-height:1.3;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+body.compact textarea,body.compact input{-webkit-user-select:text;user-select:text}
+body.compact main{position:fixed;inset:0 0 0 0;width:min(100%,1280px);max-width:none;margin:0 auto;display:grid;gap:4px 8px;
+  padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr)}
+body.compact h1,body.compact .note,body.compact .badge,body.compact h2{display:none}
+body.compact .device{display:contents}
+body.compact .bar{margin:0;gap:4px 6px;font-size:.85em}
+body.compact .bar>*{min-width:0}
+body.compact .btn,body.compact button,body.compact select,body.compact input{padding:2px 8px;border-radius:5px}
+body.compact main>.bar{grid-column:1/-1;grid-row:1;flex-wrap:nowrap;overflow:hidden}
+body.compact #status{margin-left:auto;color:var(--muted);white-space:nowrap}
+
+body.compact .tabs{display:flex;gap:3px;grid-row:2;min-width:0}
+body.compact #ltabs{grid-column:1}body.compact #rtabs{grid-column:2}
+body.compact .tabs button{flex:1;padding:5px 2px;border-radius:7px 7px 0 0;font-weight:700;font-size:.92em;color:var(--muted);border-bottom:2px solid var(--line)}
+body.compact .tabs button.on{color:#fff;background:#3a3d44;border-bottom-color:var(--accent)}
+
+/* left pane */
+body.compact .lcdwrap{grid-column:1;grid-row:3/6;align-self:center;justify-self:center;margin:0;padding:6px;
+  width:min(100%,calc((100vh - var(--chrome,84px)) * 3));width:min(100%,calc((100dvh - var(--chrome,84px)) * 3))}
+body.compact canvas{padding:3px}
+body.compact #calcInfo{display:none;grid-column:1;grid-row:4;margin:0;white-space:nowrap;overflow:hidden;font-size:.85em}
+body.compact #calcKeys{display:none;grid-column:1;grid-row:5;grid-template-columns:repeat(10,1fr);grid-auto-rows:1fr;gap:3px;margin:0;min-height:0}
+body.compact #calcKeys .key{padding:0;font-size:.74em;border-bottom-width:2px;border-radius:6px}
+body.compact[data-ltab=calc] .lcdwrap{grid-row:3;align-self:start;
+  width:min(100%,calc((100vh - var(--chrome,84px) - 20px - 78px) * 3));width:min(100%,calc((100dvh - var(--chrome,84px) - 20px - 78px) * 3))}
+body.compact[data-ltab=calc] #calcInfo{display:block}
+body.compact[data-ltab=calc] #calcKeys:not([hidden]){display:grid}
+body.compact[data-ltab=calc] #calcKeys{display:grid}
+body.compact:not([data-ltab=real]):not([data-ltab=calc]) .lcdwrap,
+body.compact[data-ltab=real] #calcKeys,body.compact[data-ltab=real] #calcInfo{display:none}
+body.compact #progPane,body.compact #z80Pane{grid-column:1;grid-row:3/6;min-height:0;overflow:auto;flex-direction:column;gap:4px}
+body.compact[data-ltab=code] #progPane:not([hidden]),body.compact[data-ltab=code] #z80Pane:not([hidden]){display:flex}
+body.compact:not([data-ltab=code]) #progPane,body.compact:not([data-ltab=code]) #z80Pane{display:none}
+body.compact #progPane textarea{flex:1;min-height:0;resize:none;font-size:12px;line-height:1.3;padding:4px 6px}
+body.compact section .bar{margin:0;flex-wrap:wrap;font-size:.8em;gap:3px 5px}
+body.compact #z80Info{display:block;font-size:.72rem;margin:0}
+body.compact #z80Pane label{white-space:nowrap}
+body.compact #z80Pane input{width:5em}
+
+/* right pane: keyboard tabs */
+body.compact #keys{grid-column:2;grid-row:3/6;display:block;min-height:0;height:100%}
+body.compact .kpanel{display:none;height:100%;grid-template-columns:repeat(var(--cols,8),1fr);grid-auto-rows:1fr;gap:4px}
+body.compact .kpanel.on{display:grid}
+body.compact .kpanel.game{grid-template-rows:repeat(var(--rows,3),1fr)}
+body.compact .kpanel .w2{grid-column:span 2}
+body.compact .kpanel .w6{grid-column:span 6}
+body.compact .kpanel .key{padding:0;min-width:0;font-size:.82em;border-bottom-width:3px;touch-action:none;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+body.compact .kpanel.game .key{font-size:1.15em;border-radius:12px}
+body.compact .kpanel .k-num{font-size:1.1em}
+body.compact .key.down{transform:translateY(1px);border-bottom-width:1px}
+body.compact .kpanel .key.l5{font-size:.68em;letter-spacing:0}
+body.compact .kpanel .key.l6{font-size:.58em;letter-spacing:-.02em}
+body.compact .kpanel .key.w2,body.compact .kpanel .key.w6,body.compact .kpanel.game .key[style*="/8"]{font-size:.9em}
+body.compact .kpanel.game .key.l5,body.compact .kpanel.game .key.l6{font-size:.7em}
+body.compact .kpanel.game .key[style*="/8"]{font-size:1.15em}
+body.compact .kpanel .key.k-sym{font-size:1.1em}
+
+/* ---- phone portrait: same tabs, stacked. Top: tabs 実機/コード/電卓 + content. Bottom: keyboard tabs + keys. */
+body.compact.portrait main{grid-template-columns:minmax(0,1fr);gap:4px;
+  grid-template-rows:auto auto auto auto minmax(0,1fr) auto minmax(0,1.2fr)}
+body.compact.portrait main>.bar{flex-wrap:wrap;overflow:visible}
+body.compact.portrait #status{display:none}
+body.compact.portrait #ltabs{grid-column:1;grid-row:2}
+body.compact.portrait #rtabs{grid-column:1;grid-row:6}
+body.compact.portrait .lcdwrap,body.compact.portrait[data-ltab=calc] .lcdwrap{grid-column:1;width:100%}
+body.compact.portrait .lcdwrap{grid-row:3/6}
+body.compact.portrait[data-ltab=calc] .lcdwrap{grid-row:3;align-self:start}
+body.compact.portrait #calcInfo{grid-column:1}
+body.compact.portrait #calcKeys{grid-column:1;grid-template-columns:repeat(7,1fr)}
+body.compact.portrait #progPane,body.compact.portrait #z80Pane{grid-column:1;grid-row:3/6}
+body.compact.portrait #keys{grid-column:1;grid-row:7}
+body.compact.portrait .kpanel .key{font-size:.78em}
+body.compact.portrait .kpanel .key.l5{font-size:.62em}
+body.compact.portrait .kpanel .key.l6{font-size:.52em}
+body.compact.portrait .kpanel .k-num,body.compact.portrait .kpanel .k-sym{font-size:1.05em}
+
+/* larger screens (PC / tablet): bigger text and keys */
+@media (min-width:900px) and (min-height:600px){
+  body.compact{font-size:15px;--chrome:100px}
+  body.compact main{gap:6px 12px;padding:10px 14px}
+  body.compact .kpanel{gap:6px}
+  body.compact:not(.portrait) #keys{align-self:start;height:min(100%,440px)}
+  body.compact:not(.portrait) #calcKeys{align-self:start;height:min(100%,150px)}
+  body.compact .kpanel .key{font-size:1em}
+  body.compact .kpanel .key.l5{font-size:.8em}
+  body.compact .kpanel .key.l6{font-size:.7em}
+  body.compact #calcKeys .key{font-size:.9em}
+}

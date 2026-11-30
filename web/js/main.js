@@ -47,7 +47,7 @@ function makeMachine() {
   else m = new BasicMachine({ speed: Number($('speed').value), onBeep: beep });
   canvas.width = m.lcd.W; canvas.height = m.lcd.H;
   canvas.style.aspectRatio = `${m.lcd.W}/${m.lcd.H}`;
-  buildKeys(); buildCalc(); status();
+  applyLayout(); buildCalc(); status();
 }
 function status() {
   $('status').textContent = mode === 'basic' ? 'BASIC 稼働中'
@@ -72,27 +72,91 @@ function keyClass(l) {
   return 'k-fn';
 }
 const keysEl = $('keys');
-const BASIC_KEYS = [
-  ...'1234567890', ...'QWERTYUIOP', ...'ASDFGHJKL;', ...'ZXCVBNM,.:', ...'()+-*/^=<>', ...'"$?\'#%&!@_',
-  { l: 'SPACE', k: ' ', w: 2 }, { l: 'ENTER', k: 'ENTER', w: 2 }, { l: 'BS', k: 'BS' }, { l: 'BREAK', k: 'BREAK' },
-  { l: '←', k: 'LEFT' }, { l: '→', k: 'RIGHT' }, { l: '↑', k: 'UP' }, { l: '↓', k: 'DOWN' },
+// ---- tabbed layout (all screen sizes, no page scrolling): left tabs (実機/コード/電卓) + right keyboard tabs (機能/通常/数字/ゲーム)
+const portraitMQ = matchMedia('(orientation: portrait) and (max-width: 900px)');
+const press = (name, d) => { if (name === 'SHIFT') m.setShift(d); else if (name === 'ON') m.setOn(d); else { const k = KEY_MATRIX[name]; if (k) m.setKey(k[0], k[1], d); } };
+function makeKey(parent, label, down, up, cls, area) {
+  const b = document.createElement('button'); b.textContent = label; b.className = 'key ' + keyClass(label) + (cls ? ' ' + cls : '') + (label.length > 5 ? ' l6' : label.length === 5 ? ' l5' : '');
+  if (area) b.style.gridArea = area;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); down(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (b.classList.contains('down')) { b.classList.remove('down'); up(); } });
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  parent.appendChild(b); return b;
+}
+// spec: string (label = key) or {l: label, k: BASIC key, n: matrix key name, t: text to type (BASIC), w: column span, a: grid-area}
+function specKey(parent, sp) {
+  const o = typeof sp === 'string' ? { l: sp } : sp, cls = o.w ? 'w' + o.w : '';
+  if (mode === 'basic') {
+    const act = o.t !== undefined ? () => m.type(o.t) : () => m.key(o.k ?? o.n ?? o.l);
+    return makeKey(parent, o.l, act, () => {}, cls, o.a);
+  }
+  const n = o.n ?? o.k ?? o.l;
+  return makeKey(parent, o.l, () => press(n, true), () => press(n, false), cls, o.a);
+}
+const dir = (l, k, a) => ({ l, k, n: k, a });
+const GAME_KEYS = [
+  dir('↑', 'UP', '1/2'), dir('←', 'LEFT', '2/1'), dir('→', 'RIGHT', '2/3'), dir('↓', 'DOWN', '3/2'),
+  { l: 'Z', a: '1/5' }, { l: 'X', a: '1/6' }, mode_brk('1/7'),
+  { l: 'SPACE', k: ' ', n: 'SPACE', a: '2/5/3/8' }, { l: 'ENTER', a: '3/5/4/8' },
 ];
+function mode_brk(a) { return mode === 'basic' ? { l: 'BREAK', k: 'BREAK', a } : { l: 'ON', a }; }
+// Each tab: columns + keys. Matrix modes (Z80/ROM) use the real key names; BASIC mode types characters/keywords.
+function keyTabs() {
+  const basic = mode === 'basic';
+  const kw = ['PRINT', 'INPUT', 'IF', 'THEN', 'ELSE', 'FOR', 'TO', 'STEP', 'NEXT', 'GOTO', 'GOSUB', 'RETURN', 'END', 'DATA', 'READ', 'DIM', 'REM']
+    .map(t => ({ l: t, t: t + ' ' }));
+  const run = ['RUN', 'LIST', 'NEW', 'CONT', 'CLS'].map(t => ({ l: t, t: t + '\r' }));
+  return {
+    main: basic
+      ? { cols: 7, keys: [{ l: 'BREAK', k: 'BREAK' }, { l: 'BS', k: 'BS' }, { l: 'ENTER', k: 'ENTER', w: 2 }, { l: 'SPACE', k: ' ', w: 2 }, ...run, ...kw] }
+      : { cols: 8, keys: ['ON', 'OFF', 'SHIFT', '2ND', 'BASIC', 'TEXT', 'CAPS', 'KANA', 'TAB', 'CONS', 'INS', 'DEL', 'CCE', 'FSE', 'BS', 'ENTER',
+          'M+', 'RM', 'SIN', 'COS', 'TAN', 'LN', 'LOG', 'PI', 'NPR', 'DEG', 'SQR', 'SQU', '^', '1/X', 'MDF', 'SPACE'] },
+    abc: basic
+      ? { cols: 10, keys: [...'QWERTYUIOP', ...'ASDFGHJKL;', ...'ZXCVBNM,.:', ...'"\'$?!@#%&_', { l: 'SPACE', k: ' ', w: 6 }, { l: 'BS', k: 'BS', w: 2 }, { l: 'ENTER', k: 'ENTER', w: 2 }] }
+      : { cols: 10, keys: [...'QWERTYUIOP', ...'ASDFGHJKL;', 'SHIFT', ...'ZXCVBNM', ',', 'BS', 'CAPS', 'KANA', { l: 'SPACE', w: 6 }, { l: 'ENTER', w: 2 }] },
+    num: {
+      cols: 6, keys: basic
+        ? [...'789+-', 'BS', ...'456*/,', ...'123()^', ...'0.=<>', 'ENTER']
+        : [...'789+-', 'BS', ...'456*/', 'DEL', ...'123()^', ...'0.=,', 'SPACE', 'ENTER'],
+    },
+    game: { cols: 7, rows: 3, keys: GAME_KEYS, cls: 'game' },
+  };
+}
 function buildKeys() {
   keysEl.textContent = '';
-  keysEl.className = mode === 'basic' ? 'basic' : '';
-  const add = (label, down, up, wide) => {
-    const b = document.createElement('button'); b.textContent = label; b.className = 'key ' + keyClass(label) + (wide ? ' wide' : '');
-    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); down(); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => { if (b.classList.contains('down')) { b.classList.remove('down'); up(); } });
-    keysEl.appendChild(b);
-  };
-  if (mode === 'basic') {
-    for (const k of BASIC_KEYS) { const o = typeof k === 'string' ? { l: k, k } : k; add(o.l, () => m.key(o.k), () => {}, o.w === 2); }
-  } else {
-    const press = (name, d) => { if (name === 'SHIFT') m.setShift(d); else if (name === 'ON') m.setOn(d); else { const k = KEY_MATRIX[name]; if (k) m.setKey(k[0], k[1], d); } };
-    for (const n of ['ON', 'SHIFT', ...KEY_ROWS.flat()]) add(n, () => press(n, true), () => press(n, false));
+  {
+    keysEl.className = 'tabbed';
+    const tabs = keyTabs();
+    for (const [name, t] of Object.entries(tabs)) {
+      const panel = document.createElement('div');
+      panel.className = 'kpanel ' + (t.cls || ''); panel.dataset.p = name;
+      panel.style.setProperty('--cols', t.cols); if (t.rows) panel.style.setProperty('--rows', t.rows);
+      for (const k of t.keys.filter(Boolean)) specKey(panel, k);
+      keysEl.appendChild(panel);
+    }
+    setRTab(rtab);
+    return;
   }
 }
+
+// tabs
+let ltab = store.get('ltab') || 'real', rtab = store.get('rtab') || 'abc';
+function setRTab(t) {
+  if (!['main', 'abc', 'num', 'game'].includes(t)) t = 'abc';
+  rtab = t; store.set('rtab', t); document.body.dataset.rtab = t;
+  $('rtabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  keysEl.querySelectorAll('.kpanel').forEach(p => p.classList.toggle('on', p.dataset.p === t));
+}
+function setLTab(t) {
+  const avail = { real: true, code: mode === 'basic' || mode === 'z80', calc: mode === 'basic' };
+  if (!avail[t]) t = 'real';
+  ltab = t; store.set('ltab', t); document.body.dataset.ltab = t;
+  $('ltabs').querySelectorAll('button').forEach(b => { b.hidden = !avail[b.dataset.t]; b.classList.toggle('on', b.dataset.t === t); });
+}
+$('ltabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setLTab(t.dataset.t); });
+$('rtabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setRTab(t.dataset.t); });
+function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', portraitMQ.matches); setLTab(ltab); buildKeys(); }
+portraitMQ.addEventListener('change', applyLayout);
 
 // ---- scientific calculator keys (BASIC mode)
 // l/t: normal label & text typed; l2/t2: with 2nd; lh/th: with hyp; lh2/th2: hyp + 2nd.
@@ -209,7 +273,7 @@ for (const k of Object.keys(SAMPLES)) { const o = document.createElement('option
 $('sample').onchange = e => { if (SAMPLES[e.target.value]) { prog.value = SAMPLES[e.target.value]; store.set('prog', prog.value); } e.target.value = ''; };
 $('toMem').onclick = () => { if (mode === 'basic') { m.interp.clearAll(); m.load(prog.value); m.type('\r'); } };
 $('fromMem').onclick = () => { if (mode === 'basic') { prog.value = m.listing(); store.set('prog', prog.value); } };
-$('runBtn').onclick = () => { if (mode !== 'basic') return; m.interp.clearAll(); m.load(prog.value); m.type('RUN\r'); };
+$('runBtn').onclick = () => { if (mode !== 'basic') return; m.interp.clearAll(); m.load(prog.value); m.type('RUN\r'); setLTab('real'); };
 $('breakBtn').onclick = () => m.key('BREAK');
 $('saveFile').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([prog.value], { type: 'text/plain' }));
@@ -234,7 +298,7 @@ $('z80File').onchange = async e => {
 };
 $('z80Run').onclick = () => {
   if (!z80Prog) { $('z80Info').textContent = '先にHEX/BINを読み込んでください。'; return; }
-  ensureAudio(); makeMachine();
+  ensureAudio(); makeMachine(); setLTab('real');
 };
 $('z80Audio').onchange = () => { if (audio) audio.mode = $('z80Audio').value === 'stereo' ? 'stereo' : 'mono'; };
 
