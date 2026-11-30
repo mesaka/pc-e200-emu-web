@@ -104,7 +104,7 @@ body.compact #calcInfo{display:none;grid-column:1;grid-row:4;margin:0;white-spac
 body.compact #calcKeys{display:none;grid-column:1;grid-row:5;grid-template-columns:repeat(10,1fr);grid-auto-rows:1fr;gap:3px;margin:0;min-height:0}
 body.compact #calcKeys .key{padding:0;font-size:.74em;border-bottom-width:2px;border-radius:6px}
 body.compact[data-ltab=calc] .lcdwrap{grid-row:3;align-self:start;
-  width:min(100%,calc((100vh - var(--chrome,84px) - 20px - 78px) * 3));width:min(100%,calc((100dvh - var(--chrome,84px) - 20px - 78px) * 3))}
+  width:min(100%,calc((100vh - var(--chrome,84px) - 20px - var(--calch,78px)) * 3));width:min(100%,calc((100dvh - var(--chrome,84px) - 20px - var(--calch,78px)) * 3))}
 body.compact[data-ltab=calc] #calcInfo{display:block}
 body.compact[data-ltab=calc] #calcKeys:not([hidden]){display:grid}
 body.compact[data-ltab=calc] #calcKeys{display:grid}
@@ -173,3 +173,7 @@ body.compact.portrait .kpanel .k-num,body.compact.portrait .kpanel .k-sym{font-s
 /* forced portrait on a wide window: keep the stacked layout a sensible width */
 body.compact.portrait main{width:min(100%,560px)}
 body.compact main>.bar label{white-space:nowrap}
+
+/* number-base mode: highlighted mode key, dimmed digits that are invalid in the current base */
+#calcKeys .key.baseon{outline:2px solid #fffa}
+.key.dim{opacity:.3}

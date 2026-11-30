@@ -1,6 +1,6 @@
 import { Machine } from './machine.js';
 import { BasicMachine } from './basic/machine.js';
-import { fmtNum } from './basic/interp.js';
+import { fmtNum, fmtBase } from './basic/interp.js';
 import { KEY_ROWS, KEY_MATRIX, CODE_MAP, CHAR_KEY } from './keymap.js';
 import { SAMPLES } from './samples.js';
 import { parseHex, parseBin, looksLikeHex } from './hex.js';
@@ -159,7 +159,7 @@ $('rtabs').addEventListener('click', e => { const t = e.target.closest('button')
 let layoutPref = store.get('layout'); if (!['auto', 'portrait', 'landscape'].includes(layoutPref)) layoutPref = 'auto';
 $('layout').value = layoutPref;
 const wantPortrait = () => layoutPref === 'portrait' || (layoutPref === 'auto' && portraitMQ.matches);
-function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', wantPortrait()); setLTab(ltab); buildKeys(); }
+function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', wantPortrait()); setLTab(ltab); buildKeys(); if (mode === 'basic' && calcEl.children.length) refreshCalc(); }
 portraitMQ.addEventListener('change', applyLayout);
 $('layout').onchange = e => { layoutPref = e.target.value; store.set('layout', layoutPref); applyLayout(); };
 
@@ -181,6 +181,9 @@ const CALC_KEYS = [
   { l: '→DEG', t: 'DEG ', l2: '→DMS', t2: 'DMS ' },
   { l: 'FIX', t: 'FIX ', l2: 'SGN', t2: 'SGN ' },
   { l: 'MDF', t: 'MDF ', l2: 'RND', t2: 'RND ' },
+  { l: 'DEC', base: true },
+  // A-F: only shown in HEX mode
+  ...[...'ABCDEF'].map(c => ({ l: c, hex: c })),
 ];
 const calcEl = $('calcKeys');
 function refreshCalc() {
@@ -190,21 +193,30 @@ function refreshCalc() {
     const useH = calc.hyp && k.lh, s2 = calc.second;
     let label = k.l;
     if (k.angle) label = m.angleName || 'DEG';
+    else if (k.base) label = m.baseName || 'DEC';
     else if (useH) label = s2 ? k.lh2 : k.lh;
     else if (s2 && k.l2) label = k.l2;
     b.textContent = label; b.classList.toggle('alt', !!(s2 && (k.l2 || useH) && !k.toggle));
+    if (k.hex) b.hidden = m.base !== 16;
+    if (k.base) b.classList.toggle('baseon', m.base !== 10);
   });
+  // third key row only while the A-F keys are shown (the CSS shrinks the LCD to make room)
+  document.body.style.setProperty('--calch', m.base === 16 ? '114px' : '78px');
+  // dim keyboard digits that are not valid in the current base
+  keysEl.querySelectorAll('.key').forEach(b => { if (/^[0-9]$/.test(b.textContent)) b.classList.toggle('dim', m.base !== 10 && Number(b.textContent) >= m.base); });
 }
 function buildCalc() {
   calcEl.textContent = '';
   calcEl.hidden = $('calcInfo').hidden = mode !== 'basic';
   if (mode !== 'basic') return;
   for (const k of CALC_KEYS) {
-    const b = document.createElement('button'); b._k = k; b.className = 'key ' + (k.toggle === 'second' ? 'k-second' : k.toggle ? 'k-teal' : k.angle ? 'k-sys' : 'k-fn');
+    const b = document.createElement('button'); b._k = k; b.className = 'key ' + (k.toggle === 'second' ? 'k-second' : k.toggle || k.base ? 'k-teal' : k.angle ? 'k-sys' : k.hex ? 'k-alpha' : 'k-fn');
     b.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (k.toggle) { calc[k.toggle] = !calc[k.toggle]; refreshCalc(); return; }
       if (k.angle) { m.cycleAngle(); refreshCalc(); return; }
+      if (k.base) { m.cycleBase(); refreshCalc(); return; }
+      if (k.hex) { m.inputDigit(k.hex); return; }
       const s2 = calc.second;
       if (k.mem !== undefined) { m.memAdd(s2 ? (k.mem2 ?? k.mem) : k.mem); }
       else if (k.rm) { if (s2) m.memClear(); else m.type(m.memRecallText()); }
@@ -222,7 +234,7 @@ function buildCalc() {
 let lastInfo = '';
 function updateInfo() {
   if (mode !== 'basic') return;
-  const s = `ANS = ${fmtNum(m.ans)}   M = ${fmtNum(m.calcMem)}   角度: ${m.angleName}`;
+  const s = `ANS = ${fmtBase(m.ans, m.base)}   M = ${fmtBase(m.calcMem, m.base)}   角度: ${m.angleName}   進数: ${m.baseName}`;
   if (s !== lastInfo) { lastInfo = s; $('calcInfo').textContent = s; }
 }
 

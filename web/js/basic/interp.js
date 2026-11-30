@@ -18,8 +18,17 @@ const KEYWORDS = [
   'NEW', 'CONT', 'LET', 'AND', 'OR', 'XOR', 'NOT', 'RESUME', 'ERROR', 'POKE', 'LLIST', 'LPRINT', 'TRON', 'TROFF',
   'ABS', 'INT', 'SGN', 'SQR', 'SIN', 'COS', 'TAN', 'ASN', 'ACS', 'ATN', 'LOG', 'LN', 'EXP', 'RND', 'PI', 'DEG', 'DMS',
   'FIX', 'LEN', 'VAL', 'STR$', 'CHR$', 'ASC', 'LEFT$', 'RIGHT$', 'MID$', 'INKEY$', 'MEM', 'PEEK', 'POINT', 'ERN', 'ERL',
-  'HEX$', 'SQU', 'TIME', 'ANS', 'SINH', 'COSH', 'TANH', 'ASNH', 'ACSH', 'ATNH', 'NPR', 'NCR', 'MDF',
+  'HEX$', 'BIN$', 'OCT$', 'QUA$', 'SQU', 'TIME', 'ANS', 'SINH', 'COSH', 'TANH', 'ASNH', 'ACSH', 'ATNH', 'NPR', 'NCR', 'MDF',
 ].sort((a, b) => b.length - a.length);
+
+// number bases: &H (16) / &O (8) / &Q (4) / &B (2) literals
+const BASE_PREFIX = { H: 16, O: 8, Q: 4, B: 2 };
+const BASE_DIGITS = { 16: /[0-9a-fA-F]/, 8: /[0-7]/, 4: /[0-3]/, 2: /[01]/ };
+/** Formats an integer in the given base (upper case, '-' sign). Non-integers / huge values stay decimal. */
+export function fmtBase(v, base) {
+  if (base === 10 || typeof v !== 'number' || !Number.isInteger(v) || Math.abs(v) > 2 ** 53) return fmtNum(v);
+  return (v < 0 ? '-' : '') + Math.abs(v).toString(base).toUpperCase();
+}
 
 function lex(src) {
   const out = [];
@@ -35,9 +44,10 @@ function lex(src) {
     }
     if (c === '?') { out.push({ t: 'kw', v: 'PRINT' }); i++; continue; }
     if (c === "'") { out.push({ t: 'kw', v: 'REM' }); out.push({ t: 'rest', v: src.slice(i + 1) }); break; }
-    if (c === '&' && /[hH]/.test(src[i + 1] || '')) {
-      let j = i + 2; while (j < n && /[0-9a-fA-F]/.test(src[j])) j++;
-      out.push({ t: 'num', v: parseInt(src.slice(i + 2, j) || '0', 16) }); i = j; continue;
+    if (c === '&' && /[hHbBoOqQ]/.test(src[i + 1] || '')) {
+      const base = BASE_PREFIX[src[i + 1].toUpperCase()], dig = BASE_DIGITS[base];
+      let j = i + 2; while (j < n && dig.test(src[j])) j++;
+      out.push({ t: 'num', v: parseInt(src.slice(i + 2, j) || '0', base) }); i = j; continue;
     }
     if (/[0-9.]/.test(c)) {
       let j = i; while (j < n && /[0-9]/.test(src[j])) j++;
@@ -451,10 +461,16 @@ const FUNCS = {
   NCR: (it, n, r) => { num(n); num(r); if (n < 0 || r < 0 || r > n || !Number.isInteger(n) || !Number.isInteger(r) || n > 69) fail('CALC'); r = Math.min(r, n - r); let p = 1; for (let i = 1; i <= r; i++) p = Math.round(p * (n - r + i) / i); return p; },
   MDF: (it, x) => +num(x).toPrecision(10),
   LEN: (it, s) => str(s).length,
-  VAL: (it, s) => { const m = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(str(s)); return m ? parseFloat(m[0]) : 0; },
+  VAL: (it, s) => {
+    const pm = /^\s*(-?)&([HhOoQqBb])([0-9a-fA-F]*)/.exec(str(s));
+    if (pm) { const b = BASE_PREFIX[pm[2].toUpperCase()], d = /^[0-9a-fA-F]*/.exec(pm[3])[0]; let k = 0; while (k < d.length && parseInt(d[k], 16) < b) k++; return (pm[1] ? -1 : 1) * (parseInt(d.slice(0, k) || '0', b)); }
+    const m = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(str(s)); return m ? parseFloat(m[0]) : 0; },
   'STR$': (it, x) => fmtNum(num(x)),
   'CHR$': (it, x) => { if (num(x) < 0 || x > 255) fail('FUNC'); return String.fromCharCode(x); },
   'HEX$': (it, x) => Math.trunc(num(x)).toString(16).toUpperCase(),
+  'BIN$': (it, x) => Math.trunc(num(x)).toString(2),
+  'OCT$': (it, x) => Math.trunc(num(x)).toString(8).toUpperCase(),
+  'QUA$': (it, x) => Math.trunc(num(x)).toString(4),
   ASC: (it, s) => str(s).length ? s.charCodeAt(0) : fail('FUNC'),
   'LEFT$': (it, s, n) => str(s).slice(0, Math.max(0, num(n))),
   'RIGHT$': (it, s, n) => n <= 0 ? '' : str(s).slice(-num(n)),
@@ -470,7 +486,7 @@ export class Interp {
     this.screen = screen; this.io = io;
     this.prog = new Map(); this.lines = []; this.byNum = new Map();
     this.mem = new Uint8Array(65536);
-    this.state = 'idle'; this.angle = 0;
+    this.state = 'idle'; this.angle = 0; this.base = 10;
     this.errCode = 0; this.errLine = 0; this.errHandler = null;
     this.ans = 0; this.calcMem = 0;
     this.rng = Math.random;
@@ -669,7 +685,7 @@ export class Interp {
       case 'CALC': {
         const v = s.f(this);
         if (typeof v === 'number') this.ans = v;
-        const t = typeof v === 'string' ? v : fmtNum(v);
+        const t = typeof v === 'string' ? v : fmtBase(v, this.base);
         if (this.screen.cx !== 0) this.screen.newline();
         this.screen.print(typeof v === 'string' ? t : ' '.repeat(Math.max(0, 24 - t.length)) + t); this.screen.newline();
         return;

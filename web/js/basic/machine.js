@@ -2,6 +2,8 @@
 import { Screen } from './screen.js';
 import { Interp, fmtNum } from './interp.js';
 
+const BASES = [10, 16, 8, 4, 2], BASE_NAME = { 10: 'DEC', 16: 'HEX', 8: 'OCT', 4: 'QUA', 2: 'BIN' }, BASE_PREFIX = { 16: '&H', 8: '&O', 4: '&Q', 2: '&B' };
+
 export class BasicMachine {
   constructor(opts = {}) {
     this.lcd = new Screen();
@@ -50,8 +52,32 @@ export class BasicMachine {
     if (this.mode !== 'edit') { if (ch.length === 1 || ch === 'UP' || ch === 'DOWN' || ch === 'LEFT' || ch === 'RIGHT') { this.keyq.push(KEYCODE[ch] || ch); if (this.keyq.length > 16) this.keyq.shift(); } return; }
     if (ch === '\r' || ch === 'ENTER') { this.submit(); return; }
     if (ch === 'BS' || ch === '\b') { if (this.buf.length) { this.buf = this.buf.slice(0, -1); this.lcd.backspace(); } return; }
-    if (ch.length === 1 && ch >= ' ' && ch <= '~' && this.buf.length < 250) { this.buf += ch; this.lcd.putc(ch.charCodeAt(0)); }
+    if (this.baseInput(ch)) return;
+    this.put(ch);
   }
+  put(ch) { if (ch.length === 1 && ch >= ' ' && ch <= '~' && this.buf.length < 250) { this.buf += ch; this.lcd.putc(ch.charCodeAt(0)); } }
+  // ---- number base mode (DEC/HEX/OCT/QUA/BIN): digits typed in a non-decimal mode become &H/&O/&Q/&B literals
+  /** In a non-DEC mode, handles a digit key (and A-F once a literal is open). Returns true if the key was consumed. */
+  baseInput(ch, allowLeadingLetter = false) {
+    const it = this.interp, b = it.base;
+    if (b === 10 || this.mode !== 'edit' || it.state !== 'idle' || !/^[0-9A-Fa-f]$/.test(ch)) return false;
+    const letter = /[A-Fa-f]/.test(ch), d = parseInt(ch, 16);
+    if (/&[HOQB][0-9A-F]*$/i.test(this.buf)) {       // inside a literal: accept valid digits, swallow invalid ones
+      if (d < b) { this.put(ch.toUpperCase()); return true; }
+      return !letter;
+    }
+    if (letter && !allowLeadingLetter) return false;  // a letter that may belong to a command/variable
+    if (/[A-Za-z0-9_$.&]$/.test(this.buf)) return false; // part of an identifier / decimal number: leave as typed
+    if (d >= b) return true;                          // digit not valid in this base
+    for (const c of BASE_PREFIX[b] + ch.toUpperCase()) this.put(c);
+    return true;
+  }
+  /** Entry for the on-screen A-F keys (HEX mode): also allowed to start a literal. */
+  inputDigit(ch) { if (!this.baseInput(ch, true)) this.key(ch); }
+  get base() { return this.interp.base; }
+  get baseName() { return BASE_NAME[this.interp.base]; }
+  /** DEC -> HEX -> OCT -> QUA -> BIN -> DEC. Returns the new base's name. */
+  cycleBase() { this.interp.base = BASES[(BASES.indexOf(this.interp.base) + 1) % BASES.length]; return this.baseName; }
   submit() {
     const line = this.buf; this.buf = ''; this.lcd.newline();
     const it = this.interp;
