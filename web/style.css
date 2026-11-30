@@ -169,3 +169,7 @@ body.compact.portrait .kpanel .k-num,body.compact.portrait .kpanel .k-sym{font-s
   body.compact .kpanel .key.l6{font-size:.7em}
   body.compact #calcKeys .key{font-size:.9em}
 }
+
+/* forced portrait on a wide window: keep the stacked layout a sensible width */
+body.compact.portrait main{width:min(100%,560px)}
+body.compact main>.bar label{white-space:nowrap}

@@ -155,8 +155,13 @@ function setLTab(t) {
 }
 $('ltabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setLTab(t.dataset.t); });
 $('rtabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setRTab(t.dataset.t); });
-function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', portraitMQ.matches); setLTab(ltab); buildKeys(); }
+// layout: auto (follows the window shape) / portrait (stacked) / landscape (side by side)
+let layoutPref = store.get('layout'); if (!['auto', 'portrait', 'landscape'].includes(layoutPref)) layoutPref = 'auto';
+$('layout').value = layoutPref;
+const wantPortrait = () => layoutPref === 'portrait' || (layoutPref === 'auto' && portraitMQ.matches);
+function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', wantPortrait()); setLTab(ltab); buildKeys(); }
 portraitMQ.addEventListener('change', applyLayout);
+$('layout').onchange = e => { layoutPref = e.target.value; store.set('layout', layoutPref); applyLayout(); };
 
 // ---- scientific calculator keys (BASIC mode)
 // l/t: normal label & text typed; l2/t2: with 2nd; lh/th: with hyp; lh2/th2: hyp + 2nd.
