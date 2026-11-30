@@ -10,7 +10,7 @@ PC-G850 用のプログラム (BASIC・機械語) が動くことを目標にし
   PRINT USING / PSET・LINE・CIRCLE・GPRINT / BEEP / WAIT / PAUSE / ON ERROR GOTO など。
   画面から直接入力 (直接モード、LIST、NEW、RUN、CONT) も、テキスト欄からの読み込みもできます。
 - **機械語 Z80 (ROM不要)**: `.hex` / `.bin` を読み込んで直接実行 (実機の `MON` → `G100` 相当)。64KB を全て RAM とし、LCD (SED1560)、
-  キーマトリクス、ポート 0x18 の音声出力 (ブザー / L・R) を再現。**HoustonTracker 2、SAME GAME、シューティング、Reversi、花札850、Rogue (いずれも PC-G850 用) が動作確認済み**
+  キーマトリクス、ポート 0x18 の音声出力 (ブザー / L・R) を再現。**SAME GAME、シューティング、Reversi、花札850、Rogue (いずれも PC-G850 用) が動作確認済み**
   プログラム本体はリポジトリに同梱していません (各自で用意して読み込みます)。
 - **ROMエミュレーション (実験)**: Z80 + 周辺の実装 (`web/js/z80.js`, `machine.js`)。ROM は同梱せず、利用者が読み込む必要があります。
 
