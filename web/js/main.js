@@ -284,19 +284,23 @@ $('rom').onchange = async e => {
 
 // program pane
 const prog = $('prog');
-prog.value = store.get('prog') || SAMPLES['HELLO'];
-prog.addEventListener('input', () => store.set('prog', prog.value));
-for (const k of Object.keys(SAMPLES)) { const o = document.createElement('option'); o.textContent = k; o.value = k; $('sample').appendChild(o); }
-$('sample').onchange = e => { if (SAMPLES[e.target.value]) { prog.value = SAMPLES[e.target.value]; store.set('prog', prog.value); } e.target.value = ''; };
+// the sample box shows which sample is loaded; it falls back to "選択…" once the text no longer matches any sample
+const sampleSel = $('sample');
+for (const k of Object.keys(SAMPLES)) { const o = document.createElement('option'); o.textContent = k; o.value = k; sampleSel.appendChild(o); }
+function syncSample() { sampleSel.value = Object.keys(SAMPLES).find(k => SAMPLES[k] === prog.value) || ''; }
+function setProg(text) { prog.value = text; store.set('prog', text); syncSample(); }
+setProg(store.get('prog') || SAMPLES['HELLO']);
+prog.addEventListener('input', () => { store.set('prog', prog.value); syncSample(); });
+sampleSel.onchange = e => { if (SAMPLES[e.target.value]) setProg(SAMPLES[e.target.value]); else syncSample(); };
 $('toMem').onclick = () => { if (mode === 'basic') { m.interp.clearAll(); m.load(prog.value); m.type('\r'); } };
-$('fromMem').onclick = () => { if (mode === 'basic') { prog.value = m.listing(); store.set('prog', prog.value); } };
+$('fromMem').onclick = () => { if (mode === 'basic') setProg(m.listing()); };
 $('runBtn').onclick = () => { if (mode !== 'basic') return; m.interp.clearAll(); m.load(prog.value); m.type('RUN\r'); setLTab('real'); };
 $('breakBtn').onclick = () => m.key('BREAK');
 $('saveFile').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([prog.value], { type: 'text/plain' }));
   a.download = 'program.bas'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$('openFile').onchange = async e => { const f = e.target.files[0]; if (f) { prog.value = await f.text(); store.set('prog', prog.value); } e.target.value = ''; };
+$('openFile').onchange = async e => { const f = e.target.files[0]; if (f) setProg(await f.text()); e.target.value = ''; };
 
 // ---- machine-language (ROM-less Z80) pane
 function setZ80Program(parsed, label) {
