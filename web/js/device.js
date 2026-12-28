@@ -49,8 +49,7 @@ export function buildDevice(root, bind) {
   root.textContent = '';
   el(root, 'd-ridge', '', 150, 6, 1700, 46);
   el(root, 'd-plate', '', 150, 52, 1700, 112);
-  el(root, 'd-sharp', 'SHARP', 212, 72);
-  el(root, 'd-model', 'POCKET COMPUTER&emsp;PC-E200', 500, 100);
+  el(root, 'd-model', 'PC-E200 EMULATOR', 212, 84);
   el(root, 'd-pfile', 'PROGRAM FILE', 1285, 112);
   el(root, 'd-bezel', '', 130, 176, 1086, 340);
   for (const y of [300, 345, 390]) el(root, 'd-dot', '', 80, y, 16, 16);
