@@ -110,6 +110,11 @@ export class BasicMachine {
     it.tick(this.nowFn(), n);
   }
   // ---- calculator helpers (memory / angle mode)
+  /** CLS key: clears the screen and the line being typed (ignored while a program runs). */
+  clearScreen() {
+    if (this.mode !== 'edit' || this.interp.state !== 'idle') return;
+    this.listJob = null; this.lcd.clear(); this.prompt();
+  }
   get ans() { return this.interp.ans; }
   get calcMem() { return this.interp.calcMem; }
   /** M+ (sign=1) / M- (sign=-1): adds the line being typed (evaluated) or else ANS to memory. */

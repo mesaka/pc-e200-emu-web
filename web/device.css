@@ -1,0 +1,84 @@
+/* Real-machine view (body.real). Sizes are in the panel's own 1900x890 coordinates. */
+#stage,#extBtn,#codeBtn{display:none}
+.ind{display:none}
+
+body.real{margin:0;height:100vh;height:100dvh;min-height:0;overflow:hidden;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+body.real textarea,body.real input{-webkit-user-select:text;user-select:text}
+body.real main{position:fixed;inset:0;max-width:none;display:flex;flex-direction:column;gap:4px;
+  padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+body.real main>h1,body.real .tabs{display:none}
+body.real .device{display:contents}
+body.real .badge,body.real .lcdwrap,body.real #keys{display:none}
+body.real main>.bar{margin:0;justify-content:center;gap:4px 6px;font-size:.8rem}
+body.real .bar>*{white-space:nowrap}
+body.real .bar .btn,body.real .bar button,body.real .bar select{padding:2px 8px}
+body.real #stage{display:block;position:relative;flex:1;min-height:0;overflow:hidden}
+body.real #extBtn:not([hidden]),body.real #codeBtn:not([hidden]){display:inline-block}
+body.real #extBtn.on,body.real #codeBtn.on{border-color:var(--accent);color:var(--accent)}
+
+/* extra keys that the real machine does not have (hyp, number bases, A-F) */
+body.real #calcKeys,body.real #calcInfo{display:none}
+body.real.ext #calcKeys:not([hidden]){display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin:0;font-size:.8rem}
+body.real.ext #calcKeys .key{padding:3px 0}
+body.real.ext #calcInfo:not([hidden]){display:block;margin:0;text-align:center}
+
+/* program editor / machine-code loader as a drawer over the machine */
+body.real #progPane,body.real #z80Pane{display:none}
+body.real.drawer #progPane:not([hidden]),body.real.drawer #z80Pane:not([hidden]){display:flex;flex-direction:column;gap:6px;position:fixed;z-index:5;
+  top:52px;right:8px;bottom:8px;width:min(560px,calc(100% - 16px));overflow:auto;background:var(--page);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 10px 30px #000c}
+body.real.drawer h2{margin:0}
+body.real.drawer #progPane textarea{flex:1;min-height:80px;resize:none}
+body.real.drawer section .bar{margin:0}
+
+#panel{position:absolute;left:50%;top:50%;width:1900px;height:890px;transform-origin:50% 50%;border-radius:44px 44px 34px 34px;
+  background:#45474c linear-gradient(180deg,#4a4c51,#393b40);box-shadow:inset 0 3px 0 #ffffff22,inset 0 -8px 0 #0007,0 20px 40px #000a;
+  font-family:"Helvetica Neue",Arial,"Hiragino Sans",sans-serif;color:#eceef0;line-height:1.1}
+#panel>div{position:absolute;white-space:nowrap;pointer-events:none}
+#panel>.d-glass{pointer-events:auto}
+.d-ridge{background:repeating-linear-gradient(90deg,#1c1d20 0 5px,#4a4c51 5px 10px);border-radius:14px}
+.d-plate{background:#2c2e32;border-bottom:2px solid #0006}
+.d-sharp{font-size:64px;font-weight:900;letter-spacing:1px;transform:scaleX(1.12);transform-origin:left}
+.d-model{font-size:29px;letter-spacing:.5px}
+.d-pfile{font-size:52px;font-weight:900;font-style:italic;color:#e0434b;letter-spacing:2px;transform:scaleX(1.34);transform-origin:left}
+.d-bezel{background:#17181a;border:12px solid #303236;border-radius:26px;box-shadow:0 0 0 3px #55575c,inset 0 3px 10px #000}
+.d-dot{border-radius:50%;background:#202125;box-shadow:inset 0 2px 3px #000,0 1px 0 #777}
+.d-scale{font-size:19px;color:#cfd2d4}
+.d-scale span{position:absolute;transform:translateX(-50%)}
+.d-tick{background:#b9bcbe}
+.d-glass{border-radius:5px;background:linear-gradient(180deg,#a9bd73,#b9c97a 55%,#cdcf6c);box-shadow:inset 0 0 18px #3c4a2055}
+.d-glass canvas{position:absolute;left:71px;top:21px;width:756px;height:auto;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+.d-glass .ind{display:block;position:absolute;font-size:17px;color:#1f5a73;visibility:hidden}
+.d-glass .ind.on{visibility:visible}
+.d-lcdline{background:#0005;box-shadow:0 2px 0 #ffffff14}
+.d-onbar{background:linear-gradient(180deg,#222327,#4d4f54,#222327)}
+.d-white,.d-legend{text-align:center;font-size:24px}
+.d-legend{color:#f0c58a}
+.d-legend sup{font-size:.65em;line-height:0}
+.d-legend.stat{background:#f0c58a;color:#222;width:76px!important;margin-left:22px;font-size:21px}
+.d-stat{border:3px solid #f0c58a;border-radius:14px}
+.d-casl{background:#f0c58a;color:#222;font-size:21px;text-align:center;border-radius:4px}
+.d-playback{border:2px solid #e6e8ea;border-bottom-color:#e6e8ea}
+.d-playback span{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:#3d3f44;padding:0 8px;font-size:21px}
+
+.dkey{position:absolute;padding:0;display:flex;align-items:center;justify-content:center;font:700 33px/1 "Helvetica Neue",Arial,"Hiragino Sans",sans-serif;
+  color:#fff;white-space:nowrap;background:linear-gradient(180deg,#303135,#151619);border:2px solid #050506;border-bottom-width:5px;border-radius:12px;
+  box-shadow:inset 0 2px 0 #ffffff2e,0 3px 5px #0007;touch-action:none;cursor:pointer}
+/* a little extra hit area around each key, for touch screens */
+.dkey::after{content:"";position:absolute;inset:-12px -10px}
+.dkey:hover{border-color:#000;filter:brightness(1.25)}
+.dkey.down,.dkey.latched{transform:translateY(3px);border-bottom-width:2px}
+.dkey.latched{outline:4px solid #fff;outline-offset:2px}
+.dkey i{font-family:"Times New Roman",Georgia,serif;font-weight:700}
+.dkey sup{font-size:.7em}.dkey sub{font-size:.6em;align-self:flex-end;margin-bottom:6px}
+.dkey.dim{opacity:.35}
+.dkey.small{font-size:27px;font-weight:500}
+.dkey.sci{font-size:28px}
+.dkey.num{font-size:46px;border-radius:16px}
+.dkey.enter{font-size:80px;font-weight:400}
+.dkey.green{background:linear-gradient(180deg,#2f8f63,#1d6b48);font-size:23px}
+.dkey.sci.tan{font-size:23px;font-weight:700}
+.dkey.tan{background:linear-gradient(180deg,#d9ab72,#b98b55);color:#24180a}
+.dkey.red{background:linear-gradient(180deg,#ee5c60,#c8363c)}
+.dkey.blue{color:#8fc4ff;font-size:28px}
+.dkey.hole{border-radius:50%;background:#08080a;border:5px solid #25262a}

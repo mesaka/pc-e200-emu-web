@@ -5,6 +5,7 @@ import { KEY_ROWS, KEY_MATRIX, CODE_MAP, CHAR_KEY } from './keymap.js';
 import { SAMPLES } from './samples.js';
 import { parseHex, parseBin, looksLikeHex } from './hex.js';
 import { AudioRenderer } from './audio.js';
+import { buildDevice, fitDevice } from './device.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('lcd'), ctx = canvas.getContext('2d');
@@ -155,13 +156,115 @@ function setLTab(t) {
 }
 $('ltabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setLTab(t.dataset.t); });
 $('rtabs').addEventListener('click', e => { const t = e.target.closest('button'); if (t) setRTab(t.dataset.t); });
-// layout: auto (follows the window shape) / portrait (stacked) / landscape (side by side)
-let layoutPref = store.get('layout'); if (!['auto', 'portrait', 'landscape'].includes(layoutPref)) layoutPref = 'auto';
+// layout: real (the machine's front panel) / tabbed: auto (follows the window shape), portrait (stacked), landscape (side by side)
+let layoutPref = store.get('view'); if (!['real', 'auto', 'portrait', 'landscape'].includes(layoutPref)) layoutPref = 'real';
 $('layout').value = layoutPref;
 const wantPortrait = () => layoutPref === 'portrait' || (layoutPref === 'auto' && portraitMQ.matches);
-function applyLayout() { document.body.classList.add('compact'); document.body.classList.toggle('portrait', wantPortrait()); setLTab(ltab); buildKeys(); if (mode === 'basic' && calcEl.children.length) refreshCalc(); }
+const lcdHome = document.querySelector('.lcdwrap'), stage = $('stage'), panel = $('panel');
+function applyLayout() {
+  const real = layoutPref === 'real', cl = document.body.classList;
+  releaseSticky(); lcdOff = false;
+  cl.toggle('real', real); cl.toggle('compact', !real); cl.toggle('portrait', !real && wantPortrait());
+  if (real) {
+    lcdHome.appendChild(canvas);   // keep the canvas while the panel is rebuilt
+    const glass = buildDevice(panel, bindDeviceKey);
+    glass.appendChild(canvas);
+    for (const [id, text, x, y] of [['indShift', 'SHIFT', 75, 2], ['indCaps', 'CAPS', 200, 2], ['ind2nd', '2ndF', 330, 2], ['indHyp', 'hyp', 430, 2], ['indBase', 'HEX', 520, 2], ['indAngle', 'DEG', 640, 2], ['indRun', 'RUN', 170, 275], ['indBusy', 'BUSY', 75, 275]]) {
+      const i = document.createElement('span'); i.id = id; i.className = 'ind'; i.textContent = text; i.style.left = x + 'px'; i.style.top = y + 'px'; glass.appendChild(i);
+    }
+    fitDevice(stage, panel);
+  } else {
+    lcdHome.appendChild(canvas); panel.textContent = '';
+    setDrawer(false); setExt(false);
+  }
+  $('codeBtn').hidden = mode === 'rom'; $('extBtn').hidden = mode !== 'basic';
+  if (mode === 'rom') setDrawer(false);
+  if (mode !== 'basic') setExt(false);
+  setLTab(ltab); buildKeys(); if (mode === 'basic' && calcEl.children.length) refreshCalc();
+}
 portraitMQ.addEventListener('change', applyLayout);
-$('layout').onchange = e => { layoutPref = e.target.value; store.set('layout', layoutPref); applyLayout(); };
+new ResizeObserver(() => fitDevice(stage, panel)).observe(stage);
+$('layout').onchange = e => { layoutPref = e.target.value; store.set('view', layoutPref); applyLayout(); e.target.blur(); };
+function setDrawer(on) { document.body.classList.toggle('drawer', on); $('codeBtn').classList.toggle('on', on); }
+function setExt(on) { document.body.classList.toggle('ext', on); $('extBtn').classList.toggle('on', on); }
+$('codeBtn').onclick = e => { setDrawer(!document.body.classList.contains('drawer')); e.target.blur(); };
+$('extBtn').onclick = e => { setExt(!document.body.classList.contains('ext')); e.target.blur(); };
+
+// ---- real-machine keys
+// SHIFT / 2nd F are sticky: tap once and they apply to the next key.
+const sticky = { shift: false, caps: true };
+let lcdOff = false, lastRM = false;
+function showSticky() {
+  panel.querySelector('[data-key="SHIFT"]')?.classList.toggle('latched', sticky.shift);
+  panel.querySelector('[data-key="2ND"]')?.classList.toggle('latched', calc.second && mode === 'basic');
+}
+function releaseSticky() { if (sticky.shift && m) m.setShift(false); sticky.shift = calc.second = calc.hyp = false; showSticky(); }
+
+// BASIC mode: what each key types. [normal, with SHIFT] and [normal, with 2nd F]
+const SHIFTED = {
+  Q: '!', W: '"', E: '#', R: '$', T: '%', Y: '&', U: "'", I: '<', O: '>', P: '@', A: '[', S: ']', D: '{', F: '}', H: '|', J: '~', K: '_', L: '=',
+  Z: 'INPUT ', X: 'PRINT ', C: 'CONT', V: 'RUN', B: 'LIST', ',': '?', ';': ':',
+};
+const SCIENCE = {
+  SIN: ['SIN ', 'ASN '], COS: ['COS ', 'ACS '], TAN: ['TAN ', 'ATN '], NPR: [' NPR ', ' NCR '], DEG: ['DEG ', 'DMS '], LN: ['LN ', 'EXP '],
+  LOG: ['LOG ', '10^'], '1/X': ['1/', '!'], MDF: ['MDF ', null], PI: ['PI', 'RND '], SQR: ['SQR ', '^(1/3)'], SQU: ['^2', '^3'],
+  '^': ['^', null], '(': ['(', null], ')': [')', null], FSE: [null, null], '-': ['-', '-'], '=': ['E', 'E'],
+};
+const HYPER = { SIN: ['SINH ', 'ASNH '], COS: ['COSH ', 'ACSH '], TAN: ['TANH ', 'ATNH '] };
+function todo(name) { $('status').textContent = `「${name}」は未実装です`; }
+function basicKey(id) {
+  const sh = sticky.shift, f2 = calc.second, again = lastRM;
+  lastRM = false;
+  if (id === 'ON') { if (lcdOff) lcdOff = false; else m.key('BREAK'); return; }
+  if (lcdOff) return;
+  if (id === 'OFF') { m.key('BREAK'); lcdOff = true; return; }
+  if (id === 'CAPS') { sticky.caps = !sticky.caps; return; }
+  if (id === 'BASIC') { setDrawer(false); return; }
+  if (id === 'TEXT') { setDrawer(true); return; }
+  if (sh && id === 'N') { $('saveFile').click(); return; }
+  if (sh && id === 'M') { $('openFile').click(); return; }
+  if (sh && id === 'INS') { todo('DEL'); return; }
+  if (sh && SHIFTED[id]) { m.type(SHIFTED[id]); return; }
+  if (/^[A-Z]$/.test(id)) { m.key(sticky.caps ? id : id.toLowerCase()); return; }
+  if (calc.hyp && id in HYPER) { m.type(HYPER[id][f2 ? 1 : 0]); calc.hyp = false; return; }
+  if (id in SCIENCE) { const t = SCIENCE[id][f2 ? 1 : 0]; if (t === null) todo(id === 'FSE' ? 'F↔E' : '2nd F の機能'); else m.type(t); return; }
+  if (id === '.' && f2) { m.cycleAngle(); return; }
+  if (id === 'CCE') { m.clearScreen(); if (f2) m.memClear(); return; }
+  if (id === 'M+') { m.memAdd(f2 ? -1 : 1); return; }
+  if (id === 'RM') { if (again) m.memClear(); else { m.type(m.memRecallText()); lastRM = true; } return; }
+  if (id === 'ANS') { m.type('ANS'); return; }
+  if (id === 'SPACE' || id === 'TAB') { m.key(' '); return; }
+  if (id === 'KANA' || id === 'CONS' || id === 'INS') { todo(id === 'KANA' ? 'カナ' : id === 'CONS' ? 'CONST' : 'INS'); return; }
+  m.key(id);   // digits, operators, ENTER, BS, cursor keys
+}
+function bindDeviceKey(b, id) {
+  let held = false;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); held = true; b.classList.add('down');
+    if (mode === 'z80') ensureAudio();
+    if (id === 'RESET') { releaseSticky(); lcdOff = false; $('reset').click(); return; }
+    if (id === 'SHIFT') { sticky.shift = !sticky.shift; if (mode !== 'basic') m.setShift(sticky.shift); showSticky(); return; }
+    if (mode !== 'basic') { press(id, true); return; }
+    if (id === '2ND') { calc.second = !calc.second; refreshCalc(); return; }
+    basicKey(id); sticky.shift = calc.second = false; refreshCalc();
+  });
+  const up = () => {
+    if (!held) return;
+    held = false; b.classList.remove('down');
+    if (mode === 'basic' || id === 'SHIFT' || id === 'RESET') return;
+    press(id, false); if (sticky.shift) releaseSticky();
+  };
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+function updateIndicators() {
+  if (layoutPref !== 'real') return;
+  const basic = mode === 'basic', on = (id, v) => $(id)?.classList.toggle('on', !!v && !lcdOff);
+  on('indShift', sticky.shift); on('ind2nd', basic && calc.second); on('indHyp', basic && calc.hyp); on('indBase', basic && m.base !== 10);
+  const n = $('indBase'); if (n && basic && n.textContent !== m.baseName) n.textContent = m.baseName; on('indCaps', basic && sticky.caps);
+  on('indRun', basic); on('indBusy', basic && m.interp.state === 'running'); on('indAngle', basic);
+  const a = $('indAngle'); if (a && basic && a.textContent !== m.angleName) a.textContent = m.angleName;
+}
 
 // ---- scientific calculator keys (BASIC mode)
 // l/t: normal label & text typed; l2/t2: with 2nd; lh/th: with hyp; lh2/th2: hyp + 2nd.
@@ -203,7 +306,8 @@ function refreshCalc() {
   // third key row only while the A-F keys are shown (the CSS shrinks the LCD to make room)
   document.body.style.setProperty('--calch', m.base === 16 ? '114px' : '78px');
   // dim keyboard digits that are not valid in the current base
-  keysEl.querySelectorAll('.key').forEach(b => { if (/^[0-9]$/.test(b.textContent)) b.classList.toggle('dim', m.base !== 10 && Number(b.textContent) >= m.base); });
+  document.querySelectorAll('#keys .key, #panel .dkey').forEach(b => { if (/^[0-9]$/.test(b.textContent)) b.classList.toggle('dim', m.base !== 10 && Number(b.textContent) >= m.base); });
+  showSticky();
 }
 function buildCalc() {
   calcEl.textContent = '';
@@ -294,7 +398,7 @@ prog.addEventListener('input', () => { store.set('prog', prog.value); syncSample
 sampleSel.onchange = e => { if (SAMPLES[e.target.value]) setProg(SAMPLES[e.target.value]); else syncSample(); };
 $('toMem').onclick = () => { if (mode === 'basic') { m.interp.clearAll(); m.load(prog.value); m.type('\r'); } };
 $('fromMem').onclick = () => { if (mode === 'basic') setProg(m.listing()); };
-$('runBtn').onclick = () => { if (mode !== 'basic') return; m.interp.clearAll(); m.load(prog.value); m.type('RUN\r'); setLTab('real'); };
+$('runBtn').onclick = () => { if (mode !== 'basic') return; lcdOff = false; m.interp.clearAll(); m.load(prog.value); m.type('RUN\r'); setLTab('real'); setDrawer(false); };
 $('breakBtn').onclick = () => m.key('BREAK');
 $('saveFile').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([prog.value], { type: 'text/plain' }));
@@ -319,7 +423,7 @@ $('z80File').onchange = async e => {
 };
 $('z80Run').onclick = () => {
   if (!z80Prog) { $('z80Info').textContent = '先にHEX/BINを読み込んでください。'; return; }
-  ensureAudio(); makeMachine(); setLTab('real');
+  ensureAudio(); makeMachine(); setLTab('real'); setDrawer(false);
 };
 $('z80Audio').onchange = () => { if (audio) audio.mode = $('z80Audio').value === 'stereo' ? 'stereo' : 'mono'; };
 
@@ -361,12 +465,14 @@ function loop(now) {
   const dt = Math.min(now - last, 50); last = now;
   m.runMs(dt); updateInfo(); pumpAudio();
   if (!frame || frame.width !== m.lcd.W || frame.height !== m.lcd.H) frame = ctx.createImageData(m.lcd.W, m.lcd.H);
-  // LCD colours (from the g800 config: back cceebb, on 002211); grey levels come from averaged frames
+  // LCD colours taken from the real machine: blue-grey dots on yellow-green glass (the glass is the CSS background);
+  // grey levels come from averaged frames
   const gray = m.lcd.renderGray ? m.lcd.renderGray() : null, px = gray || m.lcd.render(), d = frame.data, scale = gray ? 255 : 1;
   for (let i = 0; i < px.length; i++) {
-    const o = i * 4, t = px[i] / scale;
-    d[o] = 204 - 204 * t; d[o + 1] = 238 - 204 * t; d[o + 2] = 187 - 170 * t; d[o + 3] = 255;
+    const o = i * 4, t = lcdOff ? 0 : px[i] / scale;
+    d[o] = 28; d[o + 1] = 82; d[o + 2] = 108; d[o + 3] = 10 + 235 * t;
   }
+  updateIndicators();
   ctx.putImageData(frame, 0, 0);
   requestAnimationFrame(loop);
 }

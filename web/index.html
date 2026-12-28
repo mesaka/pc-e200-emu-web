@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PC-G850 / PC-E200 Emulator</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="device.css">
 </head>
 <body>
 <main>
@@ -28,10 +29,13 @@
     <label id="romWrap" class="btn" hidden>ROMを読み込む <input id="rom" type="file" multiple hidden></label>
     <button id="reset">リセット</button>
     <label>レイアウト <select id="layout">
-      <option value="auto">自動</option>
-      <option value="portrait">縦</option>
-      <option value="landscape">横</option>
+      <option value="real">実機</option>
+      <option value="auto">タブ(自動)</option>
+      <option value="portrait">タブ(縦)</option>
+      <option value="landscape">タブ(横)</option>
     </select></label>
+    <button id="codeBtn">コード</button>
+    <button id="extBtn">拡張キー</button>
     <span id="status"></span>
   </div>
   <div id="ltabs" class="tabs" role="tablist">
@@ -40,6 +44,7 @@
   <div id="rtabs" class="tabs" role="tablist">
     <button data-t="main">機能</button><button data-t="abc">通常</button><button data-t="num">数字</button><button data-t="game">ゲーム</button>
   </div>
+  <div id="stage"><div id="panel"></div></div>
   <div class="device">
     <div class="badge">POCKET COMPUTER</div>
     <div class="lcdwrap"><canvas id="lcd" width="144" height="48"></canvas></div>
